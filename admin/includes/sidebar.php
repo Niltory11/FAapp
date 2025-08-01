@@ -24,7 +24,10 @@
                     <div class="sb-nav-link-icon"><i class="fas fa-chart-pie"></i></div>
                     Chart of Accounts
                 </a>
-
+                <a class="nav-link <?= $page == 'ledger.php' ? 'active':''; ?>" href="ledger.php">
+                    <div class="sb-nav-link-icon"><i class="fas fa-chart-pie"></i></div>
+                    Ledger
+                </a>
                
                 
 

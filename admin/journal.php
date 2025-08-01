@@ -179,9 +179,7 @@ $accounts_query = "SELECT id, account_name, account_type FROM accounts WHERE sta
         WHEN 'revenue' THEN 3
         WHEN 'liability' THEN 4
         WHEN 'capital' THEN 5
-        WHEN 'cash' THEN 6
-        WHEN 'bank' THEN 7
-        ELSE 8
+        ELSE 6
     END, account_name";
 $accounts_result = $conn->query($accounts_query);
 $accounts = [];
@@ -418,8 +416,6 @@ $entries_stmt->close();
                                      <option value="revenue">Revenue</option>
                                      <option value="liability">Liability</option>
                                      <option value="capital">Capital</option>
-                                     <option value="cash">Cash</option>
-                                     <option value="bank">Bank</option>
                                  </select>
                              </div>
                             <div class="mb-3">

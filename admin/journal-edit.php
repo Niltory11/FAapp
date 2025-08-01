@@ -17,14 +17,13 @@ if ($entry_id <= 0) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $entry_date = $_POST['entry_date'] ?? '';
     $description = trim($_POST['description'] ?? '');
-    $entry_type = $_POST['entry_type'] ?? '';
     $debit_account_id = $_POST['debit_account_id'] ?? '';
     $credit_account_id = $_POST['credit_account_id'] ?? '';
     $debit_amount = floatval($_POST['debit_amount'] ?? 0);
     $credit_amount = floatval($_POST['credit_amount'] ?? 0);
     
     // Validation
-    if (empty($entry_date) || empty($description) || empty($entry_type) || 
+    if (empty($entry_date) || empty($description) || 
         empty($debit_account_id) || empty($credit_account_id) || $debit_amount <= 0) {
         $message = 'Please fill all required fields and ensure debit amount is greater than 0.';
         $message_type = 'danger';
@@ -33,8 +32,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $message_type = 'warning';
     } else {
         // Update journal entry
-        $stmt = $conn->prepare("UPDATE journal_entries SET entry_date = ?, description = ?, entry_type = ?, debit_account_id = ?, credit_account_id = ?, amount = ? WHERE id = ?");
-        $stmt->bind_param("sssiidi", $entry_date, $description, $entry_type, $debit_account_id, $credit_account_id, $debit_amount, $entry_id);
+        $stmt = $conn->prepare("UPDATE journal_entries SET entry_date = ?, description = ?, debit_account_id = ?, credit_account_id = ?, amount = ? WHERE id = ?");
+        $stmt->bind_param("sssiid", $entry_date, $description, $debit_account_id, $credit_account_id, $debit_amount, $entry_id);
         
         if ($stmt->execute()) {
             $message = 'Journal entry updated successfully!';
@@ -97,20 +96,10 @@ include 'includes/header.php';
                     <?php endif; ?>
                     
                     <form method="post" action="" id="journalForm">
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label for="entry_date" class="form-label">Date <span class="text-danger">*</span></label>
-                                <input type="date" class="form-control" id="entry_date" name="entry_date" 
-                                       value="<?php echo $entry['entry_date']; ?>" required>
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label for="entry_type" class="form-label">Type <span class="text-danger">*</span></label>
-                                <select class="form-select" id="entry_type" name="entry_type" required>
-                                    <option value="">Select Type</option>
-                                    <option value="cash" <?php echo $entry['entry_type'] === 'cash' ? 'selected' : ''; ?>>Cash</option>
-                                    <option value="bank" <?php echo $entry['entry_type'] === 'bank' ? 'selected' : ''; ?>>Bank</option>
-                                </select>
-                            </div>
+                                                <div class="mb-3">
+                            <label for="entry_date" class="form-label">Date <span class="text-danger">*</span></label>
+                            <input type="date" class="form-control" id="entry_date" name="entry_date" 
+                                   value="<?php echo $entry['entry_date']; ?>" required>
                         </div>
                         
                         <div class="mb-3">
@@ -203,11 +192,7 @@ document.addEventListener('DOMContentLoaded', function() {
             width: '100%'
         });
         
-        $('#entry_type').select2({
-            placeholder: 'Select Type',
-            allowClear: true,
-            width: '100%'
-        });
+
     }
     
     function updateBalanceStatus() {

@@ -57,9 +57,7 @@ $accounts_query = "SELECT * FROM accounts ORDER BY
         WHEN 'revenue' THEN 3
         WHEN 'liability' THEN 4
         WHEN 'capital' THEN 5
-        WHEN 'cash' THEN 6
-        WHEN 'bank' THEN 7
-        ELSE 8
+        ELSE 6
     END, account_name";
 $accounts_result = $conn->query($accounts_query);
 ?>
@@ -102,8 +100,6 @@ $accounts_result = $conn->query($accounts_query);
                                 <option value="revenue" <?php echo ($_POST['account_type'] ?? '') === 'revenue' ? 'selected' : ''; ?>>Revenue</option>
                                 <option value="liability" <?php echo ($_POST['account_type'] ?? '') === 'liability' ? 'selected' : ''; ?>>Liability</option>
                                 <option value="capital" <?php echo ($_POST['account_type'] ?? '') === 'capital' ? 'selected' : ''; ?>>Capital</option>
-                                <option value="cash" <?php echo ($_POST['account_type'] ?? '') === 'cash' ? 'selected' : ''; ?>>Cash</option>
-                                <option value="bank" <?php echo ($_POST['account_type'] ?? '') === 'bank' ? 'selected' : ''; ?>>Bank</option>
                             </select>
                         </div>
                         
@@ -159,8 +155,6 @@ $accounts_result = $conn->query($accounts_query);
                                             <td>
                                                 <span class="badge bg-<?php 
                                                     echo match($account['account_type']) {
-                                                        'cash' => 'success',
-                                                        'bank' => 'info',
                                                         'capital' => 'primary',
                                                         'revenue' => 'warning',
                                                         'expense' => 'danger',

@@ -104,8 +104,6 @@ include 'includes/header.php';
                             <label for="account_type" class="form-label">Account Type <span class="text-danger">*</span></label>
                             <select class="form-select" id="account_type" name="account_type" required>
                                 <option value="">Select Account Type</option>
-                                <option value="cash" <?php echo $account['account_type'] === 'cash' ? 'selected' : ''; ?>>Cash</option>
-                                <option value="bank" <?php echo $account['account_type'] === 'bank' ? 'selected' : ''; ?>>Bank</option>
                                 <option value="asset" <?php echo $account['account_type'] === 'asset' ? 'selected' : ''; ?>>Asset</option>
                                 <option value="expense" <?php echo $account['account_type'] === 'expense' ? 'selected' : ''; ?>>Expense</option>
                                 <option value="revenue" <?php echo $account['account_type'] === 'revenue' ? 'selected' : ''; ?>>Revenue</option>
