@@ -50,7 +50,17 @@ if (isset($_GET['deleted']) && $_GET['deleted'] == '1') {
 }
 
 // Get all accounts
-$accounts_query = "SELECT * FROM accounts ORDER BY account_type, account_name";
+$accounts_query = "SELECT * FROM accounts ORDER BY 
+    CASE account_type 
+        WHEN 'asset' THEN 1
+        WHEN 'expense' THEN 2
+        WHEN 'revenue' THEN 3
+        WHEN 'liability' THEN 4
+        WHEN 'capital' THEN 5
+        WHEN 'cash' THEN 6
+        WHEN 'bank' THEN 7
+        ELSE 8
+    END, account_name";
 $accounts_result = $conn->query($accounts_query);
 ?>
 
@@ -87,13 +97,13 @@ $accounts_result = $conn->query($accounts_query);
                             <label for="account_type" class="form-label">Account Type <span class="text-danger">*</span></label>
                             <select class="form-select" id="account_type" name="account_type" required>
                                 <option value="">Select Account Type</option>
-                                <option value="cash" <?php echo ($_POST['account_type'] ?? '') === 'cash' ? 'selected' : ''; ?>>Cash</option>
-                                <option value="bank" <?php echo ($_POST['account_type'] ?? '') === 'bank' ? 'selected' : ''; ?>>Bank</option>
                                 <option value="asset" <?php echo ($_POST['account_type'] ?? '') === 'asset' ? 'selected' : ''; ?>>Asset</option>
                                 <option value="expense" <?php echo ($_POST['account_type'] ?? '') === 'expense' ? 'selected' : ''; ?>>Expense</option>
                                 <option value="revenue" <?php echo ($_POST['account_type'] ?? '') === 'revenue' ? 'selected' : ''; ?>>Revenue</option>
                                 <option value="liability" <?php echo ($_POST['account_type'] ?? '') === 'liability' ? 'selected' : ''; ?>>Liability</option>
                                 <option value="capital" <?php echo ($_POST['account_type'] ?? '') === 'capital' ? 'selected' : ''; ?>>Capital</option>
+                                <option value="cash" <?php echo ($_POST['account_type'] ?? '') === 'cash' ? 'selected' : ''; ?>>Cash</option>
+                                <option value="bank" <?php echo ($_POST['account_type'] ?? '') === 'bank' ? 'selected' : ''; ?>>Bank</option>
                             </select>
                         </div>
                         

@@ -86,10 +86,9 @@ $to_date = $_GET['to_date'] ?? date('Y-m-d'); // Today
 
 // Handle form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $entry_date = $_POST['entry_date'] ?? '';
-    $description = trim($_POST['description'] ?? '');
-    $entry_type = $_POST['entry_type'] ?? '';
-    $debit_accounts = $_POST['debit_accounts'] ?? [];
+         $entry_date = $_POST['entry_date'] ?? '';
+     $description = trim($_POST['description'] ?? '');
+     $debit_accounts = $_POST['debit_accounts'] ?? [];
     $credit_accounts = $_POST['credit_accounts'] ?? [];
     $debit_amounts = $_POST['debit_amounts'] ?? [];
     $credit_amounts = $_POST['credit_amounts'] ?? [];
@@ -106,10 +105,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $total_credit += floatval($amount);
     }
     
-    // Validation
-    if (empty($entry_date) || empty($description) || empty($entry_type)) {
-        $message = 'Please fill all required fields.';
-        $message_type = 'danger';
+         // Validation
+     if (empty($entry_date) || empty($description)) {
+         $message = 'Please fill all required fields.';
+         $message_type = 'danger';
     } elseif (empty($debit_accounts) || empty($credit_accounts)) {
         $message = 'Please add at least one debit and one credit entry.';
         $message_type = 'danger';
@@ -124,15 +123,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $conn->begin_transaction();
         
         try {
-            // Create the main journal entry first
-            $stmt = $conn->prepare("INSERT INTO journal_entries (entry_date, description, entry_type, debit_account_id, credit_account_id, amount) VALUES (?, ?, ?, ?, ?, ?)");
-            
-            // Use the first debit and credit as the main entry
-            $main_debit_account = $debit_accounts[0];
-            $main_credit_account = $credit_accounts[0];
-            $main_amount = $total_debit; // or $total_credit since they're equal
-            
-            $stmt->bind_param("sssiid", $entry_date, $description, $entry_type, $main_debit_account, $main_credit_account, $main_amount);
+                         // Create the main journal entry first
+             $stmt = $conn->prepare("INSERT INTO journal_entries (entry_date, description, debit_account_id, credit_account_id, amount) VALUES (?, ?, ?, ?, ?)");
+             
+             // Use the first debit and credit as the main entry
+             $main_debit_account = $debit_accounts[0];
+             $main_credit_account = $credit_accounts[0];
+             $main_amount = $total_debit; // or $total_credit since they're equal
+             
+             $stmt->bind_param("ssiid", $entry_date, $description, $main_debit_account, $main_credit_account, $main_amount);
             
             if ($stmt->execute()) {
                 $journal_entry_id = $conn->insert_id;
@@ -173,7 +172,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // Get accounts for dropdowns
-$accounts_query = "SELECT id, account_name, account_type FROM accounts WHERE status = 1 ORDER BY account_name";
+$accounts_query = "SELECT id, account_name, account_type FROM accounts WHERE status = 1 ORDER BY 
+    CASE account_type 
+        WHEN 'asset' THEN 1
+        WHEN 'expense' THEN 2
+        WHEN 'revenue' THEN 3
+        WHEN 'liability' THEN 4
+        WHEN 'capital' THEN 5
+        WHEN 'cash' THEN 6
+        WHEN 'bank' THEN 7
+        ELSE 8
+    END, account_name";
 $accounts_result = $conn->query($accounts_query);
 $accounts = [];
 while ($row = $accounts_result->fetch_assoc()) {
@@ -255,22 +264,14 @@ $entries_stmt->close();
                         </div>
                     <?php endif; ?>
                     
-                    <form method="post" action="" id="journalForm">
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label for="entry_date" class="form-label">Date <span class="text-danger">*</span></label>
-                                <input type="date" class="form-control" id="entry_date" name="entry_date" 
-                                       value="<?php echo $_POST['entry_date'] ?? date('Y-m-d'); ?>" required>
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label for="entry_type" class="form-label">Type <span class="text-danger">*</span></label>
-                                <select class="form-select" id="entry_type" name="entry_type" required>
-                                    <option value="">Select Type</option>
-                                    <option value="cash" <?php echo ($_POST['entry_type'] ?? '') === 'cash' ? 'selected' : ''; ?>>Cash</option>
-                                    <option value="bank" <?php echo ($_POST['entry_type'] ?? '') === 'bank' ? 'selected' : ''; ?>>Bank</option>
-                                </select>
-                            </div>
-                        </div>
+                                         <form method="post" action="" id="journalForm">
+                         <div class="row">
+                             <div class="col-md-6 mb-3">
+                                 <label for="entry_date" class="form-label">Date <span class="text-danger">*</span></label>
+                                 <input type="date" class="form-control" id="entry_date" name="entry_date" 
+                                        value="<?php echo $_POST['entry_date'] ?? date('Y-m-d'); ?>" required>
+                             </div>
+                         </div>
                         
                         <div class="mb-3">
                             <label for="description" class="form-label">Description <span class="text-danger">*</span></label>
@@ -408,19 +409,19 @@ $entries_stmt->close();
                                 <label for="modal_account_name" class="form-label">Account Name <span class="text-danger">*</span></label>
                                 <input type="text" class="form-control" id="modal_account_name" name="account_name" required>
                             </div>
-                            <div class="mb-3">
-                                <label for="modal_account_type" class="form-label">Account Type <span class="text-danger">*</span></label>
-                                <select class="form-select" id="modal_account_type" name="account_type" required>
-                                    <option value="">Select Account Type</option>
-                                    <option value="cash">Cash</option>
-                                    <option value="bank">Bank</option>
-                                    <option value="asset">Asset</option>
-                                    <option value="expense">Expense</option>
-                                    <option value="revenue">Revenue</option>
-                                    <option value="liability">Liability</option>
-                                    <option value="capital">Capital</option>
-                                </select>
-                            </div>
+                                                         <div class="mb-3">
+                                 <label for="modal_account_type" class="form-label">Account Type <span class="text-danger">*</span></label>
+                                 <select class="form-select" id="modal_account_type" name="account_type" required>
+                                     <option value="">Select Account Type</option>
+                                     <option value="asset">Asset</option>
+                                     <option value="expense">Expense</option>
+                                     <option value="revenue">Revenue</option>
+                                     <option value="liability">Liability</option>
+                                     <option value="capital">Capital</option>
+                                     <option value="cash">Cash</option>
+                                     <option value="bank">Bank</option>
+                                 </select>
+                             </div>
                             <div class="mb-3">
                                 <label for="modal_description" class="form-label">Description</label>
                                 <textarea class="form-control" id="modal_description" name="description" rows="3"></textarea>
@@ -481,29 +482,21 @@ $entries_stmt->close();
                                          <?php if ($entries_result->num_rows > 0): ?>
                          <div class="table-responsive">
                              <table class="table table-sm table-striped table-hover">
-                                 <thead>
-                                     <tr>
-                                         <th style="width: 12%">Date</th>
-                                         <th style="width: 8%">Type</th>
-                                         <th style="width: 20%">Description</th>
-                                         <th style="width: 45%">Entries</th>
-                                         <th style="width: 10%">Total</th>
-                                         <th style="width: 5%">Actions</th>
-                                     </tr>
-                                 </thead>
+                                                                   <thead>
+                                      <tr>
+                                          <th style="width: 15%">Date</th>
+                                          <th style="width: 25%">Description</th>
+                                          <th style="width: 50%">Entries</th>
+                                          <th style="width: 10%">Actions</th>
+                                      </tr>
+                                  </thead>
                                  <tbody>
                                      <?php while ($entry = $entries_result->fetch_assoc()): ?>
                                          <tr>
-                                             <td class="align-middle">
-                                                 <div class="fw-bold small"><?php echo date('m/d/Y', strtotime($entry['entry_date'])); ?></div>
-                                                 <small class="text-muted"><?php echo date('g:i A', strtotime($entry['created_at'])); ?></small>
-                                             </td>
-                                             <td class="align-middle">
-                                                 <span class="badge bg-<?php echo $entry['entry_type'] === 'cash' ? 'success' : 'info'; ?> small">
-                                                     <i class="fas fa-<?php echo $entry['entry_type'] === 'cash' ? 'money-bill-wave' : 'university'; ?> me-1"></i>
-                                                     <?php echo ucfirst($entry['entry_type']); ?>
-                                                 </span>
-                                             </td>
+                                                                                           <td class="align-middle">
+                                                  <div class="fw-bold small"><?php echo date('m/d/Y', strtotime($entry['entry_date'])); ?></div>
+                                                  <small class="text-muted"><?php echo date('g:i A', strtotime($entry['created_at'])); ?></small>
+                                              </td>
                                              <td class="align-middle">
                                                  <div class="fw-bold small"><?php echo htmlspecialchars($entry['description']); ?></div>
                                              </td>
@@ -552,18 +545,12 @@ $entries_stmt->close();
                                                              <span class="account-name small"><?php echo htmlspecialchars($entry['credit_account_name']); ?></span>
                                                              <span class="amount text-success fw-bold small">$<?php echo number_format($entry['amount'], 2); ?></span>
                                                          </div>
-                                                         <?php
-                                                         $total_amount = $entry['amount'];
-                                                     }
-                                                     ?>
-                                                 </div>
-                                             </td>
-                                             <td class="align-middle text-center">
-                                                 <div class="fw-bold text-primary small">
-                                                     $<?php echo number_format($total_amount, 2); ?>
-                                                 </div>
-                                                 <small class="text-muted">✓</small>
-                                             </td>
+                                                                                                                   <?php
+                                                         //  $total_amount = $entry['amount'];
+                                                      }
+                                                      ?>
+                                                  </div>
+                                              </td>
                                              <td class="align-middle">
                                                  <div class="btn-group-vertical btn-group-sm" role="group">
                                                      <a href="journal-edit.php?id=<?php echo $entry['id']; ?>" 
@@ -601,14 +588,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const saveBtn = document.getElementById('saveBtn');
     let currentSelectElement = null; // Track which select element triggered the modal
     
-    // Initialize Select2 for entry type dropdown
-    if (typeof $.fn.select2 !== 'undefined') {
-        $('#entry_type').select2({
-            placeholder: 'Select Type',
-            allowClear: true,
-            width: '100%'
-        });
-    }
+    
     
     // Handle "Add New Account" option selection
     function handleAddNewAccount(selectElement) {
