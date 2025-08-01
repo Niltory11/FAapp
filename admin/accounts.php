@@ -30,7 +30,110 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->bind_param("sssd", $account_name, $account_type, $description, $opening_amount);
             
             if ($stmt->execute()) {
-                $message = 'Account added successfully!';
+                $new_account_id = $conn->insert_id;
+                
+                // If opening amount is provided, create an automatic journal entry
+                if ($opening_amount > 0) {
+                    // Determine the contra account based on account type
+                    $contra_account_id = null;
+                    
+                    // Get the appropriate contra account for opening balance
+                    switch ($account_type) {
+                        case 'asset':
+                        case 'expense':
+                            // For assets and expenses, debit the account, credit "Opening Balance Equity"
+                            $contra_query = "SELECT id FROM accounts WHERE account_name = 'Opening Balance Equity' AND account_type = 'capital'";
+                            $contra_result = $conn->query($contra_query);
+                            if ($contra_result->num_rows > 0) {
+                                $contra_account_id = $contra_result->fetch_assoc()['id'];
+                            } else {
+                                // Create Opening Balance Equity account if it doesn't exist
+                                $create_equity_stmt = $conn->prepare("INSERT INTO accounts (account_name, account_type, description, balance) VALUES (?, ?, ?, ?)");
+                                $equity_name = 'Opening Balance Equity';
+                                $equity_type = 'capital';
+                                $equity_desc = 'Account to balance opening entries';
+                                $equity_balance = 0;
+                                $create_equity_stmt->bind_param("sssd", $equity_name, $equity_type, $equity_desc, $equity_balance);
+                                $create_equity_stmt->execute();
+                                $contra_account_id = $conn->insert_id;
+                                $create_equity_stmt->close();
+                            }
+                            break;
+                            
+                        case 'liability':
+                        case 'capital':
+                        case 'revenue':
+                            // For liabilities, capital, and revenue, credit the account, debit "Opening Balance Equity"
+                            $contra_query = "SELECT id FROM accounts WHERE account_name = 'Opening Balance Equity' AND account_type = 'capital'";
+                            $contra_result = $conn->query($contra_query);
+                            if ($contra_result->num_rows > 0) {
+                                $contra_account_id = $contra_result->fetch_assoc()['id'];
+                            } else {
+                                // Create Opening Balance Equity account if it doesn't exist
+                                $create_equity_stmt = $conn->prepare("INSERT INTO accounts (account_name, account_type, description, balance) VALUES (?, ?, ?, ?)");
+                                $equity_name = 'Opening Balance Equity';
+                                $equity_type = 'capital';
+                                $equity_desc = 'Account to balance opening entries';
+                                $equity_balance = 0;
+                                $create_equity_stmt->bind_param("sssd", $equity_name, $equity_type, $equity_desc, $equity_balance);
+                                $create_equity_stmt->execute();
+                                $contra_account_id = $conn->insert_id;
+                                $create_equity_stmt->close();
+                            }
+                            break;
+                    }
+                    
+                    if ($contra_account_id) {
+                        // Create journal entry for opening balance
+                        $journal_desc = "Opening balance for " . $account_name;
+                        $journal_date = date('Y-m-d');
+                        
+                        // Insert journal entry
+                        $journal_stmt = $conn->prepare("INSERT INTO journal_entries (entry_date, description, debit_account_id, credit_account_id, amount) VALUES (?, ?, ?, ?, ?)");
+                        
+                        if (in_array($account_type, ['asset', 'expense'])) {
+                            // Debit the new account, credit Opening Balance Equity
+                            $journal_stmt->bind_param("ssiid", $journal_date, $journal_desc, $new_account_id, $contra_account_id, $opening_amount);
+                        } else {
+                            // Credit the new account, debit Opening Balance Equity
+                            $journal_stmt->bind_param("ssiid", $journal_date, $journal_desc, $contra_account_id, $new_account_id, $opening_amount);
+                        }
+                        
+                        if ($journal_stmt->execute()) {
+                            $journal_entry_id = $conn->insert_id;
+                            
+                            // Insert journal entry lines
+                            $line_stmt = $conn->prepare("INSERT INTO journal_entry_lines (journal_entry_id, account_id, entry_type, amount) VALUES (?, ?, ?, ?)");
+                            
+                            if (in_array($account_type, ['asset', 'expense'])) {
+                                // Debit line for the new account
+                                $debit_type = 'debit';
+                                $line_stmt->bind_param("iisd", $journal_entry_id, $new_account_id, $debit_type, $opening_amount);
+                                $line_stmt->execute();
+                                
+                                // Credit line for Opening Balance Equity
+                                $credit_type = 'credit';
+                                $line_stmt->bind_param("iisd", $journal_entry_id, $contra_account_id, $credit_type, $opening_amount);
+                                $line_stmt->execute();
+                            } else {
+                                // Debit line for Opening Balance Equity
+                                $debit_type = 'debit';
+                                $line_stmt->bind_param("iisd", $journal_entry_id, $contra_account_id, $debit_type, $opening_amount);
+                                $line_stmt->execute();
+                                
+                                // Credit line for the new account
+                                $credit_type = 'credit';
+                                $line_stmt->bind_param("iisd", $journal_entry_id, $new_account_id, $credit_type, $opening_amount);
+                                $line_stmt->execute();
+                            }
+                            
+                            $line_stmt->close();
+                        }
+                        $journal_stmt->close();
+                    }
+                }
+                
+                $message = 'Account added successfully!' . ($opening_amount > 0 ? ' Opening balance journal entry has been automatically created.' : '');
                 $message_type = 'success';
                 $_POST = array(); // Clear form
             } else {

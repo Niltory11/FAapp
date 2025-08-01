@@ -45,14 +45,14 @@ if ($selected_account) {
     $account_stmt->close();
     
     if ($account_info) {
-        // Calculate opening balance (balance before the selected date range)
+        // Calculate opening balance from journal entries (balance before the selected date range)
         $opening_balance_query = "
             SELECT COALESCE(SUM(
                 CASE 
                     WHEN jel.entry_type = 'debit' THEN jel.amount
                     WHEN jel.entry_type = 'credit' THEN -jel.amount
                 END
-            ), 0) as opening_balance
+            ), 0) as journal_balance
             FROM journal_entry_lines jel
             JOIN journal_entries je ON jel.journal_entry_id = je.id
             WHERE jel.account_id = ? AND je.entry_date < ?
@@ -61,8 +61,11 @@ if ($selected_account) {
         $opening_stmt->bind_param("is", $selected_account, $from_date);
         $opening_stmt->execute();
         $opening_result = $opening_stmt->get_result();
-        $opening_balance = $opening_result->fetch_assoc()['opening_balance'];
+        $journal_balance = $opening_result->fetch_assoc()['journal_balance'];
         $opening_stmt->close();
+        
+        // Add the account's opening amount (balance field) to get total opening balance
+        $opening_balance = $journal_balance + $account_info['balance'];
         
         // Get ledger transactions for the selected period
         $ledger_query = "
