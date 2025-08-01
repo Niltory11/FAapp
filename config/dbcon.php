@@ -12,5 +12,5 @@ $conn = new mysqli($host, $user, $password, $dbname, $port);
 if ($conn->connect_error) {
     die("Connection failed: " . $conn->connect_error);
 }
-echo "Connected successfully!";
+// Remove the echo statement to prevent output before JSON responses
 ?>
