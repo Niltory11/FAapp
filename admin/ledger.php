@@ -46,17 +46,35 @@ if ($selected_account) {
     
     if ($account_info) {
         // Calculate opening balance from journal entries (balance before the selected date range)
-        $opening_balance_query = "
-            SELECT COALESCE(SUM(
-                CASE 
-                    WHEN jel.entry_type = 'debit' THEN jel.amount
-                    WHEN jel.entry_type = 'credit' THEN -jel.amount
-                END
-            ), 0) as journal_balance
-            FROM journal_entry_lines jel
-            JOIN journal_entries je ON jel.journal_entry_id = je.id
-            WHERE jel.account_id = ? AND je.entry_date < ?
-        ";
+        // For Asset and Expense: Balance = debit - credit
+        // For Revenue, Liability and Capital: Balance = credit - debit
+        if (in_array($account_info['account_type'], ['asset', 'expense'])) {
+            $opening_balance_query = "
+                SELECT COALESCE(SUM(
+                    CASE 
+                        WHEN jel.entry_type = 'debit' THEN jel.amount
+                        WHEN jel.entry_type = 'credit' THEN -jel.amount
+                    END
+                ), 0) as journal_balance
+                FROM journal_entry_lines jel
+                JOIN journal_entries je ON jel.journal_entry_id = je.id
+                WHERE jel.account_id = ? AND je.entry_date < ?
+            ";
+        } else {
+            // For revenue, liability, capital
+            $opening_balance_query = "
+                SELECT COALESCE(SUM(
+                    CASE 
+                        WHEN jel.entry_type = 'credit' THEN jel.amount
+                        WHEN jel.entry_type = 'debit' THEN -jel.amount
+                    END
+                ), 0) as journal_balance
+                FROM journal_entry_lines jel
+                JOIN journal_entries je ON jel.journal_entry_id = je.id
+                WHERE jel.account_id = ? AND je.entry_date < ?
+            ";
+        }
+        
         $opening_stmt = $conn->prepare($opening_balance_query);
         $opening_stmt->bind_param("is", $selected_account, $from_date);
         $opening_stmt->execute();
@@ -64,8 +82,8 @@ if ($selected_account) {
         $journal_balance = $opening_result->fetch_assoc()['journal_balance'];
         $opening_stmt->close();
         
-        // Add the account's opening amount (balance field) to get total opening balance
-        $opening_balance = $journal_balance + $account_info['balance'];
+        // Use only the journal balance as opening balance (don't add account balance to avoid double counting)
+        $opening_balance = $journal_balance;
         
         // Get ledger transactions for the selected period
         $ledger_query = "
@@ -90,11 +108,22 @@ if ($selected_account) {
         
         $running_balance = $opening_balance;
         while ($row = $ledger_result->fetch_assoc()) {
-            // Calculate running balance
-            if ($row['entry_type'] == 'debit') {
-                $running_balance += $row['amount'];
+            // Calculate running balance based on account type
+            // For Asset and Expense: Balance = previous balance + debit - credit
+            // For Revenue, Liability and Capital: Balance = previous balance + credit - debit
+            if (in_array($account_info['account_type'], ['asset', 'expense'])) {
+                if ($row['entry_type'] == 'debit') {
+                    $running_balance += $row['amount'];
+                } else {
+                    $running_balance -= $row['amount'];
+                }
             } else {
-                $running_balance -= $row['amount'];
+                // For revenue, liability, capital
+                if ($row['entry_type'] == 'credit') {
+                    $running_balance += $row['amount'];
+                } else {
+                    $running_balance -= $row['amount'];
+                }
             }
             
             $row['running_balance'] = $running_balance;
@@ -218,6 +247,18 @@ if ($selected_account) {
                                 </tr>
                             </thead>
                             <tbody>
+                                <?php 
+                                // Only show opening balance row if opening balance is not zero or if there are no transactions on the same date
+                                $show_opening_balance_row = ($opening_balance != 0);
+                                if (!empty($ledger_data)) {
+                                    $first_transaction_date = $ledger_data[0]['entry_date'];
+                                    if ($first_transaction_date == $from_date) {
+                                        $show_opening_balance_row = false;
+                                    }
+                                }
+                                ?>
+                                
+                                <?php if ($show_opening_balance_row): ?>
                                 <!-- Opening Balance Row -->
                                 <tr class="table-light">
                                     <td><?php echo date('M d, Y', strtotime($from_date)); ?></td>
@@ -229,6 +270,7 @@ if ($selected_account) {
                                         $<?php echo number_format($opening_balance, 2); ?>
                                     </td>
                                 </tr>
+                                <?php endif; ?>
                                 
                                 <?php foreach ($ledger_data as $transaction): ?>
                                     <tr>
@@ -267,49 +309,65 @@ if ($selected_account) {
                         </table>
                     </div>
                     
-                    <!-- Summary Statistics -->
-                    <div class="row mt-4">
-                        <div class="col-md-4">
-                            <div class="card bg-light">
-                                <div class="card-body text-center">
-                                    <h6 class="text-muted">Total Debits</h6>
-                                    <h4 class="text-success">
-                                        $<?php 
-                                            $total_debits = array_sum(array_map(function($t) {
-                                                return $t['entry_type'] == 'debit' ? $t['amount'] : 0;
-                                            }, $ledger_data));
-                                            echo number_format($total_debits, 2);
-                                        ?>
-                                    </h4>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="card bg-light">
-                                <div class="card-body text-center">
-                                    <h6 class="text-muted">Total Credits</h6>
-                                    <h4 class="text-danger">
-                                        $<?php 
-                                            $total_credits = array_sum(array_map(function($t) {
-                                                return $t['entry_type'] == 'credit' ? $t['amount'] : 0;
-                                            }, $ledger_data));
-                                            echo number_format($total_credits, 2);
-                                        ?>
-                                    </h4>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="card bg-light">
-                                <div class="card-body text-center">
-                                    <h6 class="text-muted">Net Change</h6>
-                                    <h4 class="<?php echo ($total_debits - $total_credits) >= 0 ? 'text-success' : 'text-danger'; ?>">
-                                        $<?php echo number_format($total_debits - $total_credits, 2); ?>
-                                    </h4>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                                         <!-- Summary Statistics -->
+                     <div class="row mt-4">
+                         <div class="col-md-4">
+                             <div class="card bg-light">
+                                 <div class="card-body text-center">
+                                     <h6 class="text-muted">Total Debits</h6>
+                                     <h4 class="text-success">
+                                         $<?php 
+                                             $total_debits = array_sum(array_map(function($t) {
+                                                 return $t['entry_type'] == 'debit' ? $t['amount'] : 0;
+                                             }, $ledger_data));
+                                             echo number_format($total_debits, 2);
+                                         ?>
+                                     </h4>
+                                 </div>
+                             </div>
+                         </div>
+                         <div class="col-md-4">
+                             <div class="card bg-light">
+                                 <div class="card-body text-center">
+                                     <h6 class="text-muted">Total Credits</h6>
+                                     <h4 class="text-danger">
+                                         $<?php 
+                                             $total_credits = array_sum(array_map(function($t) {
+                                                 return $t['entry_type'] == 'credit' ? $t['amount'] : 0;
+                                             }, $ledger_data));
+                                             echo number_format($total_credits, 2);
+                                         ?>
+                                     </h4>
+                                 </div>
+                             </div>
+                         </div>
+                         <div class="col-md-4">
+                             <div class="card bg-light">
+                                 <div class="card-body text-center">
+                                     <h6 class="text-muted">Net Change</h6>
+                                     <h4 class="<?php 
+                                         // For Asset and Expense: positive net change is good (debits > credits)
+                                         // For Revenue, Liability, Capital: positive net change is good (credits > debits)
+                                         if (in_array($account_info['account_type'], ['asset', 'expense'])) {
+                                             $net_change = $total_debits - $total_credits;
+                                             echo $net_change >= 0 ? 'text-success' : 'text-danger';
+                                         } else {
+                                             $net_change = $total_credits - $total_debits;
+                                             echo $net_change >= 0 ? 'text-success' : 'text-danger';
+                                         }
+                                     ?>">
+                                         $<?php 
+                                         if (in_array($account_info['account_type'], ['asset', 'expense'])) {
+                                             echo number_format($total_debits - $total_credits, 2);
+                                         } else {
+                                             echo number_format($total_credits - $total_debits, 2);
+                                         }
+                                         ?>
+                                     </h4>
+                                 </div>
+                             </div>
+                         </div>
+                     </div>
                 <?php endif; ?>
             </div>
         </div>
