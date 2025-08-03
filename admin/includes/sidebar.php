@@ -28,6 +28,11 @@
                     <div class="sb-nav-link-icon"><i class="fas fa-chart-pie"></i></div>
                     Ledger
                 </a>
+                
+                <a class="nav-link <?= $page == 'trial-balance.php' ? 'active':''; ?>" href="trial-balance.php">
+                    <div class="sb-nav-link-icon"><i class="fas fa-balance-scale"></i></div>
+                    Trial Balance
+                </a>
                
                 
 
