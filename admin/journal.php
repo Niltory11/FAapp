@@ -584,76 +584,79 @@ $entries_stmt->close();
                     </form>
                                          <?php if ($entries_result->num_rows > 0): ?>
                          <div class="table-responsive">
-                             <table class="table table-sm table-striped table-hover">
-                                                                   <thead>
-                                      <tr>
-                                          <th style="width: 15%">Date</th>
-                                          <th style="width: 25%">Description</th>
-                                          <th style="width: 50%">Entries</th>
-                                          <th style="width: 10%">Actions</th>
-                                      </tr>
-                                  </thead>
+                             <table class="table table-sm table-hover journal-entries-table">
+                                 <thead>
+                                     <tr>
+                                         <th style="width: 15%">Date</th>
+                                         <th style="width: 25%">Description</th>
+                                         <th style="width: 50%">Journal Entries</th>
+                                         <th style="width: 10%">Actions</th>
+                                     </tr>
+                                 </thead>
                                  <tbody>
                                      <?php while ($entry = $entries_result->fetch_assoc()): ?>
-                                         <tr>
-                                                                                           <td class="align-middle">
-                                                  <div class="fw-bold small"><?php echo date('m/d/Y', strtotime($entry['entry_date'])); ?></div>
-                                                  <small class="text-muted"><?php echo date('g:i A', strtotime($entry['created_at'])); ?></small>
-                                              </td>
+                                         <?php 
+                                         $entry_lines = $detailed_entries[$entry['id']] ?? [];
+                                         $debit_lines = [];
+                                         $credit_lines = [];
+                                         $total_debit = 0;
+                                         $total_credit = 0;
+                                         
+                                         if (!empty($entry_lines)) {
+                                             foreach ($entry_lines as $line) {
+                                                 if ($line['entry_type'] === 'debit') {
+                                                     $debit_lines[] = $line;
+                                                     $total_debit += $line['amount'];
+                                                 } else {
+                                                     $credit_lines[] = $line;
+                                                     $total_credit += $line['amount'];
+                                                 }
+                                             }
+                                         } else {
+                                             // Fallback to main entry if no detailed lines
+                                             $debit_lines[] = [
+                                                 'account_name' => $entry['debit_account_name'],
+                                                 'amount' => $entry['amount']
+                                             ];
+                                             $credit_lines[] = [
+                                                 'account_name' => $entry['credit_account_name'],
+                                                 'amount' => $entry['amount']
+                                             ];
+                                             $total_debit = $entry['amount'];
+                                             $total_credit = $entry['amount'];
+                                         }
+                                         ?>
+                                         
+                                         <!-- Date Row -->
+                                         <tr class="journal-date-row">
                                              <td class="align-middle">
-                                                 <div class="fw-bold small"><?php echo htmlspecialchars($entry['description']); ?></div>
+                                                 <div class="fw-bold"><?php echo date('m/d/Y', strtotime($entry['entry_date'])); ?></div>
+                                                 <small class="text-muted"><?php echo date('g:i A', strtotime($entry['created_at'])); ?></small>
                                              </td>
+                                             <td colspan="3" class="align-middle">
+                                                 <div class="fw-bold text-primary"><?php echo htmlspecialchars($entry['description']); ?></div>
+                                             </td>
+                                         </tr>
+                                         
+                                         <!-- Debit Entries Row -->
+                                         <tr class="debit-entries-row">
                                              <td class="align-middle">
-                                                 <div class="compact-journal-entries">
-                                                                                                           <?php 
-                                                      $entry_lines = $detailed_entries[$entry['id']] ?? [];
-                                                      $total_debit = 0;
-                                                      $total_credit = 0;
-                                                      
-                                                      if (!empty($entry_lines)) {
-                                                          // Calculate totals separately
-                                                          foreach ($entry_lines as $line) {
-                                                              if ($line['entry_type'] === 'debit') {
-                                                                  $total_debit += $line['amount'];
-                                                              } else {
-                                                                  $total_credit += $line['amount'];
-                                                              }
-                                                          }
-                                                          
-                                                          // Display entries
-                                                          foreach ($entry_lines as $line) {
-                                                              $icon = $line['entry_type'] === 'debit' ? '🔻' : '🔺';
-                                                              $color_class = $line['entry_type'] === 'debit' ? 'text-danger' : 'text-success';
-                                                              ?>
-                                                              <div class="entry-line">
-                                                                  <span class="<?php echo $color_class; ?> small"><?php echo $icon; ?></span>
-                                                                  <span class="account-name small"><?php echo htmlspecialchars($line['account_name']); ?></span>
-                                                                  <span class="amount <?php echo $color_class; ?> fw-bold small">$<?php echo number_format($line['amount'], 2); ?></span>
-                                                              </div>
-                                                              <?php
-                                                          }
-                                                          
-                                                          // Use the balanced amount (should be equal for debits and credits)
-                                                          $total_amount = $total_debit; // or $total_credit since they should be equal
-                                                      } else {
-                                                         // Fallback to main entry if no detailed lines
-                                                         ?>
-                                                         <div class="entry-line">
-                                                             <span class="text-danger small">🔻</span>
-                                                             <span class="account-name small"><?php echo htmlspecialchars($entry['debit_account_name']); ?></span>
-                                                             <span class="amount text-danger fw-bold small">$<?php echo number_format($entry['amount'], 2); ?></span>
+                                                 <span class="badge bg-danger">DEBIT</span>
+                                             </td>
+                                             <td colspan="2" class="align-middle">
+                                                 <div class="debit-entries-container">
+                                                     <?php foreach ($debit_lines as $line): ?>
+                                                         <div class="entry-item">
+                                                             <span class="account-name"><?php echo htmlspecialchars($line['account_name']); ?></span>
+                                                             <span class="amount text-danger fw-bold">$<?php echo number_format($line['amount'], 2); ?></span>
                                                          </div>
-                                                         <div class="entry-line">
-                                                             <span class="text-success small">🔺</span>
-                                                             <span class="account-name small"><?php echo htmlspecialchars($entry['credit_account_name']); ?></span>
-                                                             <span class="amount text-success fw-bold small">$<?php echo number_format($entry['amount'], 2); ?></span>
-                                                         </div>
-                                                                                                                   <?php
-                                                         //  $total_amount = $entry['amount'];
-                                                      }
-                                                      ?>
-                                                  </div>
-                                              </td>
+                                                     <?php endforeach; ?>
+                                                     <div class="total-line">
+                                                         <span class="total-label">Total Debit:</span>
+                                                         <span class="total-amount text-danger fw-bold">$<?php echo number_format($total_debit, 2); ?></span>
+                                                     </div>
+                                                 </div>
+                                             </td>
                                              <td class="align-middle">
                                                  <div class="btn-group-vertical btn-group-sm" role="group">
                                                      <a href="journal-edit.php?id=<?php echo $entry['id']; ?>" 
@@ -666,6 +669,37 @@ $entries_stmt->close();
                                                          <i class="fas fa-trash"></i>
                                                      </a>
                                                  </div>
+                                             </td>
+                                         </tr>
+                                         
+                                         <!-- Credit Entries Row -->
+                                         <tr class="credit-entries-row">
+                                             <td class="align-middle">
+                                                 <span class="badge bg-success">CREDIT</span>
+                                             </td>
+                                             <td colspan="2" class="align-middle">
+                                                 <div class="credit-entries-container">
+                                                     <?php foreach ($credit_lines as $line): ?>
+                                                         <div class="entry-item">
+                                                             <span class="account-name"><?php echo htmlspecialchars($line['account_name']); ?></span>
+                                                             <span class="amount text-success fw-bold">$<?php echo number_format($line['amount'], 2); ?></span>
+                                                         </div>
+                                                     <?php endforeach; ?>
+                                                     <div class="total-line">
+                                                         <span class="total-label">Total Credit:</span>
+                                                         <span class="total-amount text-success fw-bold">$<?php echo number_format($total_credit, 2); ?></span>
+                                                     </div>
+                                                 </div>
+                                             </td>
+                                             <td class="align-middle">
+                                                 <!-- Empty cell for alignment -->
+                                             </td>
+                                         </tr>
+                                         
+                                         <!-- Separator Row -->
+                                         <tr class="entry-separator">
+                                             <td colspan="4" class="p-0">
+                                                 <hr class="my-2">
                                              </td>
                                          </tr>
                                      <?php endwhile; ?>
@@ -1047,35 +1081,197 @@ document.addEventListener('DOMContentLoaded', function() {
 </script>
 
 <style>
-.compact-journal-entries {
-    background: #f8f9fa;
-    border-radius: 4px;
-    padding: 4px 6px;
-    border-left: 3px solid #6c757d;
+/* Journal Entries Table Styling */
+.journal-entries-table {
+    border-collapse: separate;
+    border-spacing: 0;
 }
 
-.entry-line {
+.journal-entries-table th {
+    background: linear-gradient(135deg, #495057 0%, #343a40 100%);
+    color: white;
+    border: none;
+    padding: 12px 8px;
+    font-weight: 600;
+    text-transform: uppercase;
+    font-size: 0.85rem;
+    letter-spacing: 0.5px;
+}
+
+.journal-entries-table td {
+    border: none;
+    padding: 8px;
+    vertical-align: middle;
+}
+
+/* Date Row Styling */
+.journal-date-row {
+    background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+    border-left: 4px solid #007bff;
+}
+
+.journal-date-row td {
+    padding: 12px 8px;
+}
+
+.journal-date-row .fw-bold {
+    font-size: 1.1rem;
+    color: #495057;
+}
+
+/* Debit Entries Row Styling */
+.debit-entries-row {
+    background: linear-gradient(135deg, #fff5f5 0%, #fed7d7 100%);
+    border-left: 4px solid #dc3545;
+}
+
+.debit-entries-row td {
+    padding: 10px 8px;
+}
+
+.debit-entries-container {
     display: flex;
-    align-items: center;
+    flex-direction: column;
+    gap: 6px;
+}
+
+/* Credit Entries Row Styling */
+.credit-entries-row {
+    background: linear-gradient(135deg, #f0fff4 0%, #c6f6d5 100%);
+    border-left: 4px solid #28a745;
+}
+
+.credit-entries-row td {
+    padding: 10px 8px;
+}
+
+.credit-entries-container {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+/* Entry Item Styling */
+.entry-item {
+    display: flex;
     justify-content: space-between;
-    padding: 1px 0;
-    font-size: 0.8rem;
+    align-items: center;
+    padding: 4px 8px;
+    background: rgba(255, 255, 255, 0.7);
+    border-radius: 4px;
+    border: 1px solid rgba(0, 0, 0, 0.1);
 }
 
-.entry-line:first-child {
-    border-bottom: 1px solid #dee2e6;
-    padding-bottom: 3px;
-    margin-bottom: 3px;
-}
-
-.account-name {
+.entry-item .account-name {
+    font-weight: 500;
+    color: #495057;
     flex-grow: 1;
-    margin: 0 4px;
 }
 
-.amount {
-    min-width: 60px;
+.entry-item .amount {
+    font-weight: 600;
+    min-width: 80px;
     text-align: right;
+}
+
+/* Total Line Styling */
+.total-line {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 8px;
+    background: rgba(0, 0, 0, 0.05);
+    border-radius: 4px;
+    border-top: 2px solid rgba(0, 0, 0, 0.1);
+    margin-top: 4px;
+}
+
+.total-label {
+    font-weight: 600;
+    color: #495057;
+    text-transform: uppercase;
+    font-size: 0.85rem;
+}
+
+.total-amount {
+    font-size: 1.1rem;
+    font-weight: 700;
+}
+
+/* Badge Styling */
+.badge {
+    font-size: 0.75rem;
+    padding: 6px 10px;
+    border-radius: 20px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.badge.bg-danger {
+    background: linear-gradient(135deg, #dc3545 0%, #c82333 100%) !important;
+    box-shadow: 0 2px 4px rgba(220, 53, 69, 0.3);
+}
+
+.badge.bg-success {
+    background: linear-gradient(135deg, #28a745 0%, #1e7e34 100%) !important;
+    box-shadow: 0 2px 4px rgba(40, 167, 69, 0.3);
+}
+
+/* Separator Row */
+.entry-separator {
+    height: 20px;
+}
+
+.entry-separator hr {
+    border: none;
+    height: 2px;
+    background: linear-gradient(90deg, transparent 0%, #dee2e6 50%, transparent 100%);
+    margin: 0;
+}
+
+/* Hover Effects */
+.journal-date-row:hover,
+.debit-entries-row:hover,
+.credit-entries-row:hover {
+    transform: translateX(2px);
+    transition: transform 0.2s ease;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.entry-item:hover {
+    background: rgba(255, 255, 255, 0.9);
+    transform: translateX(2px);
+    transition: all 0.2s ease;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+    .journal-entries-table th,
+    .journal-entries-table td {
+        padding: 6px 4px;
+        font-size: 0.85rem;
+    }
+    
+    .entry-item {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+    }
+    
+    .entry-item .amount {
+        align-self: flex-end;
+    }
+    
+    .total-line {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+    }
+    
+    .total-amount {
+        align-self: flex-end;
+    }
 }
 
 .table th {
